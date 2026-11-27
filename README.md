@@ -56,3 +56,7 @@ cache), `Sources/CCTranslate/` (selection reading, button, popup, hotkey, menu b
   `optionKey`) if you need it.
 - Google's free endpoint is unofficial. If it rate-limits you, the popup says
   "Google returned 429".
+
+## License
+
+MIT. See [LICENSE](LICENSE).
