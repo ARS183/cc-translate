@@ -2,6 +2,8 @@
 
 Select text in any Mac app → click the small **译** button → see the translation.
 
+![Selected English sentence with the CCTranslate popup showing the Chinese translation](docs/screenshot.png)
+
 - English (or any non-Chinese text) → Simplified Chinese
 - Chinese → English
 - Engine: Google Translate (free endpoint, no API key)
@@ -42,7 +44,11 @@ Ignored apps: Finder, Dock, Control Center, Spotlight and other system UI.
 ```bash
 swift test                                         # unit tests
 swift run CCTranslate --translate "Hello world"    # translate from the terminal
+swift run CCTranslate --render-screenshot docs/screenshot.png   # redraw the README image
 ```
+
+The README image is drawn by the app's own popup code with a live translation. The
+frosted-glass background can't be drawn offscreen, so the image uses a solid fill.
 
 Code: `Sources/CCTranslateCore/Translator.swift` (language direction, Google request,
 cache), `Sources/CCTranslate/` (selection reading, button, popup, hotkey, menu bar).

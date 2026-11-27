@@ -92,13 +92,29 @@ final class ResultPanel {
     }
 
     func showResult(_ t: TranslationResult) {
+        applyResult(t)
+        layoutAndShow()
+    }
+
+    /// For the README image: lays out a finished translation and hands back the
+    /// popup's content view without showing a window.
+    func renderableContent(for t: TranslationResult) -> NSView {
+        setOriginal(t.original)
+        applyResult(t)
+        let size = layoutContent()
+        content.removeFromSuperview()
+        content.autoresizingMask = []
+        content.frame = NSRect(origin: .zero, size: size)
+        return content
+    }
+
+    private func applyResult(_ t: TranslationResult) {
         translation = t.text
         setBody(t.text, color: .labelColor)
         languageLabel.stringValue =
             "\(TextPrep.languageName(t.sourceLanguage)) → \(TextPrep.languageName(t.targetLanguage))  ·  Google"
         copyButton.title = "Copy"
         copyButton.isHidden = false
-        layoutAndShow()
     }
 
     func showError(_ message: String) {
@@ -143,6 +159,21 @@ final class ResultPanel {
     }
 
     private func layoutAndShow() {
+        let size = layoutContent()
+        // Prefer just below the cursor; flip above if there's no room.
+        var origin = NSPoint(x: anchor.x + 6, y: anchor.y - 8 - size.height)
+        if let visible = (NSScreen.screens.first { NSMouseInRect(anchor, $0.frame, false) } ?? NSScreen.main)?.visibleFrame,
+           origin.y < visible.minY + 4 {
+            origin.y = anchor.y + 12
+        }
+        origin = clampToScreen(origin, size: size, near: anchor)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.invalidateShadow()
+        panel.orderFrontRegardless()
+    }
+
+    /// Positions the subviews and returns the popup size.
+    private func layoutContent() -> NSSize {
         let pad = Self.pad, width = Self.width, inner = width - pad * 2
         var y: CGFloat = 12
 
@@ -170,16 +201,6 @@ final class ResultPanel {
         copyButton.frame.origin = NSPoint(x: closeButton.frame.minX - 8 - copyButton.frame.width, y: y)
         y += 22 + 10
 
-        let size = NSSize(width: width, height: y)
-        // Prefer just below the cursor; flip above if there's no room.
-        var origin = NSPoint(x: anchor.x + 6, y: anchor.y - 8 - size.height)
-        if let visible = (NSScreen.screens.first { NSMouseInRect(anchor, $0.frame, false) } ?? NSScreen.main)?.visibleFrame,
-           origin.y < visible.minY + 4 {
-            origin.y = anchor.y + 12
-        }
-        origin = clampToScreen(origin, size: size, near: anchor)
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
-        panel.invalidateShadow()
-        panel.orderFrontRegardless()
+        return NSSize(width: width, height: y)
     }
 }
