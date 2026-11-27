@@ -117,18 +117,38 @@ public enum GoogleResponse {
 public final class Translator {
     public static let shared = Translator()
 
-    private let session: URLSession
+    private var session: URLSession
     private var cache: [String: TranslationResult] = [:]
     private var cacheOrder: [String] = []
     private let cacheLimit = 50
     private var lastNetworkUse = Date.distantPast
 
     public init() {
-        let config = URLSessionConfiguration.default
+        session = Self.makeSession()
+    }
+
+    /// Ephemeral, so nothing is remembered on disk — in particular not Google's
+    /// "supports HTTP/3" (alt-svc) hint. On some networks Google answers HTTP/3
+    /// requests with 429 while normal HTTPS works, and a session that has learned
+    /// the hint switches to HTTP/3 for every new connection.
+    private static func makeSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 8
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        session = URLSession(configuration: config)
+        return URLSession(configuration: config)
+    }
+
+    /// Starts over with a fresh session (and so a fresh HTTPS connection).
+    private func replaceSession() {
+        session.finishTasksAndInvalidate()
+        session = Self.makeSession()
+    }
+
+    /// Idle connections get closed; reconnecting in the same session could pick
+    /// HTTP/3, so use a fresh session after a pause instead.
+    private func refreshSessionIfIdle() {
+        if Date().timeIntervalSince(lastNetworkUse) > 30 { replaceSession() }
     }
 
     public func translate(_ raw: String) async throws -> TranslationResult {
@@ -147,6 +167,7 @@ public final class Translator {
     /// Opens the TLS connection ahead of time so the first translation is fast.
     public func warmUp() {
         guard Date().timeIntervalSince(lastNetworkUse) > 30 else { return }
+        replaceSession()
         lastNetworkUse = Date()
         var req = URLRequest(url: URL(string: "https://translate.googleapis.com/")!)
         req.httpMethod = "HEAD"
@@ -176,11 +197,25 @@ public final class Translator {
         req.setValue("application/x-www-form-urlencoded;charset=utf-8", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data(("q=" + TextPrep.formEncode(text)).utf8)
 
+        refreshSessionIfIdle()
         lastNetworkUse = Date()
-        let data: Data
-        let response: URLResponse
+        var (data, response) = try await send(req)
+        if (response as? HTTPURLResponse)?.statusCode == 429 {
+            // Most likely the HTTP/3 path; retry once on a brand-new connection.
+            replaceSession()
+            (data, response) = try await send(req)
+        }
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw TranslatorError.http(http.statusCode)
+        }
+        let parsed = try GoogleResponse.parse(data)
+        return TranslationResult(original: text, text: parsed.text,
+                           sourceLanguage: parsed.source, targetLanguage: target)
+    }
+
+    private func send(_ req: URLRequest) async throws -> (Data, URLResponse) {
         do {
-            (data, response) = try await session.data(for: req)
+            return try await session.data(for: req)
         } catch let error as URLError {
             switch error.code {
             case .notConnectedToInternet, .networkConnectionLost:
@@ -191,11 +226,5 @@ public final class Translator {
                 throw TranslatorError.network(error.localizedDescription)
             }
         }
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw TranslatorError.http(http.statusCode)
-        }
-        let parsed = try GoogleResponse.parse(data)
-        return TranslationResult(original: text, text: parsed.text,
-                           sourceLanguage: parsed.source, targetLanguage: target)
     }
 }
