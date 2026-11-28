@@ -2,7 +2,7 @@ import AppKit
 import CCTranslateCore
 
 /// Draws the README image: a document with a selected sentence and the real
-/// translation popup (same view code as the app, live Google translation).
+/// translation popup (same view code as the app, live on-device translation).
 /// Run with `CCTranslate --render-screenshot docs/screenshot.png`.
 @MainActor
 enum ScreenshotRenderer {

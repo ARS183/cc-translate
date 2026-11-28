@@ -14,34 +14,21 @@ final class AppleEngineTests: XCTestCase {
         XCTAssertEqual(AppleEngine.detectSource("12345", target: "zh-CN"), "en")
     }
 
-    func testFallbackChains() {
-        XCTAssertEqual(Engine.google.fallbackChain, [.google, .apple])
-        XCTAssertEqual(Engine.deepl.fallbackChain, [.deepl, .google, .apple])
-        XCTAssertEqual(Engine.apple.fallbackChain, [.apple, .google])
-    }
-
-    func testNotes() {
-        XCTAssertEqual(TranslatorError.note(for: .google, error: TranslatorError.http(429)), "Google 429")
-        XCTAssertEqual(TranslatorError.note(for: .google, error: TranslatorError.googlePaused), "Google paused after 429")
-        XCTAssertEqual(TranslatorError.note(for: .deepl, error: TranslatorError.deepLHTTP(456)), "DeepL quota used up")
-        XCTAssertEqual(TranslatorError.note(for: .apple, error: TranslatorError.appleNotInstalled), "Apple language pack missing")
-    }
-
     /// Runs only where Apple's English → Chinese pack is installed (it is on the dev Mac).
     @MainActor
-    func testLiveAppleTranslationBothWays() async throws {
-        guard #available(macOS 26.0, *) else { throw XCTSkip("needs macOS 26") }
+    func testLiveTranslationBothWays() async throws {
         let status = await LanguageAvailability().status(from: Locale.Language(identifier: "en"),
                                                           to: Locale.Language(identifier: "zh-Hans"))
         guard status == .installed else { throw XCTSkip("Apple en→zh language pack not installed") }
         let translator = Translator()
-        translator.engine = .apple
         let toChinese = try await translator.translate("Good morning")
-        XCTAssertEqual(toChinese.engine, .apple)
         XCTAssertEqual(toChinese.targetLanguage, "zh-CN")
-        XCTAssertNil(toChinese.note)
+        XCTAssertFalse(toChinese.text.isEmpty)
         let toEnglish = try await translator.translate("今天天气很好")
-        XCTAssertEqual(toEnglish.engine, .apple)
         XCTAssertEqual(toEnglish.targetLanguage, "en")
+        XCTAssertFalse(toEnglish.text.isEmpty)
+        // "I love 中国" counts as Chinese by character, but is detected as English: flips to Chinese.
+        let mixed = try await translator.translate("I love 中国")
+        XCTAssertEqual(mixed.targetLanguage, "zh-CN")
     }
 }

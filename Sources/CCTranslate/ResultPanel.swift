@@ -112,10 +112,8 @@ final class ResultPanel {
     private func applyResult(_ t: TranslationResult) {
         translation = t.text
         setBody(t.text, color: .labelColor)
-        var label = "\(TextPrep.languageName(t.sourceLanguage)) → \(TextPrep.languageName(t.targetLanguage))  ·  \(t.engine.displayName)"
-        if let note = t.note { label += "  ·  \(note)" }
-        languageLabel.stringValue = label
-        languageLabel.toolTip = label
+        languageLabel.stringValue =
+            "\(TextPrep.languageName(t.sourceLanguage)) → \(TextPrep.languageName(t.targetLanguage))  ·  on-device"
         copyButton.title = "Copy"
         copyButton.isHidden = false
     }

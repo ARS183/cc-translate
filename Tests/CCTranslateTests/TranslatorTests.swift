@@ -25,26 +25,10 @@ final class TranslatorTests: XCTestCase {
         XCTAssertEqual(TextPrep.normalize(String(repeating: "a", count: 6000)).count, TextPrep.maxLength)
     }
 
-    func testFormEncode() {
-        XCTAssertEqual(TextPrep.formEncode("a b&c=你+"), "a%20b%26c%3D%E4%BD%A0%2B")
-    }
-
-    func testParseGoogleResponse() throws {
-        let json = #"[[["你好世界。","Hello world. ",null,null,10],["这是第二句话。","This is a second sentence.",null,null,3,null,null,[[]],[[["6ffa","en_zh_2023q1.md"]]]]],null,"en",null,null,null,1,[],[["en"],null,[1],["en"]]]"#
-        let parsed = try GoogleResponse.parse(Data(json.utf8))
-        XCTAssertEqual(parsed.text, "你好世界。这是第二句话。")
-        XCTAssertEqual(parsed.source, "en")
-    }
-
-    func testParseBadResponseThrows() {
-        XCTAssertThrowsError(try GoogleResponse.parse(Data("<html>".utf8)))
-        XCTAssertThrowsError(try GoogleResponse.parse(Data("[[]]".utf8)))
-    }
-
-    func testErrorMessages() {
-        XCTAssertEqual(TranslatorError.http(429).errorDescription,
-                       "Google returned 429 (too many requests). Try again in a minute.")
+    func testMessages() {
+        XCTAssertEqual(TranslatorError.emptyInput.errorDescription, "No text selected.")
         XCTAssertEqual(TextPrep.languageName("zh-CN"), "中文")
+        XCTAssertEqual(TextPrep.languageName("zh-Hans"), "中文")
         XCTAssertEqual(TextPrep.languageName("en"), "English")
     }
 }

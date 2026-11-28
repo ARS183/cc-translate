@@ -21,14 +21,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "buttonEnabled") }
     }
 
-    private var savedEngine: Engine {
-        get { Engine(rawValue: UserDefaults.standard.string(forKey: "engine") ?? "") ?? .google }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "engine") }
-    }
-
-    /// nil = not read from the Keychain yet.
-    private var deepLKeyCache: String??
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpStatusItem()
 
@@ -53,16 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             requestAccessibility()
         }
-        Translator.shared.engine = savedEngine
-        Translator.shared.deepLKeyProvider = { [weak self] in self?.deepLKey() }
-        Translator.shared.warmUp()
     }
 
     // MARK: Flow
 
     private func selectionMade(_ event: SelectionEvent) {
         guard buttonEnabled else { return }
-        Translator.shared.warmUp()
         button.show(at: event.point) { [weak self] in self?.buttonClicked(event) }
     }
 
@@ -166,25 +154,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let header = NSMenuItem(title: "Translation Engine", action: nil, keyEquivalent: "")
-        menu.addItem(header)
-        for engine in Engine.allCases {
-            let title: String
-            switch engine {
-            case .google: title = "Google (free)"
-            case .deepl: title = "DeepL (API key)"
-            case .apple: title = "Apple (on-device)"
-            }
-            let engineItem = item(title, #selector(chooseEngine(_:)))
-            engineItem.representedObject = engine.rawValue
-            engineItem.state = Translator.shared.engine == engine ? .on : .off
-            engineItem.indentationLevel = 1
-            menu.addItem(engineItem)
-        }
-        menu.addItem(item("DeepL API Key…", #selector(editDeepLKey)))
-
-        menu.addItem(.separator())
-
         let login = item("Launch at Login", #selector(toggleLaunchAtLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
@@ -236,93 +205,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
-
-    // MARK: DeepL
-
-    private func deepLKey() -> String? {
-        if case .some(let cached) = deepLKeyCache { return cached }
-        let key = KeychainStore.readDeepLKey()
-        deepLKeyCache = .some(key)
-        return key
-    }
-
-    private func setEngine(_ engine: Engine) {
-        Translator.shared.engine = engine
-        savedEngine = engine
-    }
-
-    @objc private func chooseEngine(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let engine = Engine(rawValue: raw) else { return }
-        if engine == .deepl && (deepLKey() ?? "").isEmpty {
-            askForDeepLKey(thenUseDeepL: true)
-        } else {
-            setEngine(engine)
-        }
-    }
-
-    @objc private func editDeepLKey() {
-        askForDeepLKey(thenUseDeepL: false)
-    }
-
-    /// Asks for a key, checks it against DeepL, then stores it in the Keychain.
-    private func askForDeepLKey(thenUseDeepL: Bool) {
-        let hasKey = !(deepLKey() ?? "").isEmpty
-        let alert = NSAlert()
-        alert.messageText = "DeepL API Key"
-        alert.informativeText = """
-            Paste your DeepL API key. A free key (500,000 characters a month) is at \
-            deepl.com/pro-api. CCTranslate keeps it in your Keychain.
-            """
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.placeholderString = hasKey ? "A key is saved. Paste a new one to replace it." : "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx"
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
-        if hasKey { alert.addButton(withTitle: "Remove Key") }
-        alert.window.initialFirstResponder = field
-        NSApp.activate()
-
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
-            let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty else { return }
-            Task { @MainActor in await self.verifyAndSave(key, thenUseDeepL: thenUseDeepL || savedEngine == .deepl) }
-        case .alertThirdButtonReturn:
-            KeychainStore.deleteDeepLKey()
-            deepLKeyCache = .some(nil)
-            setEngine(.google)
-            showInfo("DeepL key removed", "CCTranslate is back on Google.")
-        default:
-            break
-        }
-    }
-
-    private func verifyAndSave(_ key: String, thenUseDeepL: Bool) async {
-        do {
-            let usage = try await Translator.shared.deepLUsage(key: key)
-            guard KeychainStore.saveDeepLKey(key) else {
-                showInfo("Couldn't save the key", "The Keychain refused to store it.")
-                return
-            }
-            deepLKeyCache = .some(key)
-            if thenUseDeepL { setEngine(.deepl) }
-            let fmt = NumberFormatter()
-            fmt.numberStyle = .decimal
-            let used = fmt.string(from: usage.used as NSNumber) ?? "\(usage.used)"
-            let limit = fmt.string(from: usage.limit as NSNumber) ?? "\(usage.limit)"
-            showInfo("DeepL is ready",
-                     "Used \(used) of \(limit) characters this month." +
-                     (thenUseDeepL ? " Translations now use DeepL." : ""))
-        } catch {
-            showInfo("DeepL didn't accept this key", error.localizedDescription + " The key was not saved.")
-        }
-    }
-
-    private func showInfo(_ title: String, _ message: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        NSApp.activate()
-        alert.runModal()
-    }
 }

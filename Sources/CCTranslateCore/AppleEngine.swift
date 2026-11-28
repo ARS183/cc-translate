@@ -21,7 +21,6 @@ public enum AppleEngine {
 
 /// Keeps one translation session per language pair, so only the first
 /// translation in each direction pays the model start-up cost.
-@available(macOS 26.0, *)
 @MainActor
 final class AppleSessions {
     private var sessions: [String: TranslationSession] = [:]
@@ -33,8 +32,8 @@ final class AppleSessions {
         if sessions[key] == nil {
             switch await availability.status(from: sourceLanguage, to: target) {
             case .installed: break
-            case .supported: throw TranslatorError.appleNotInstalled
-            default: throw TranslatorError.appleUnsupported
+            case .supported: throw TranslatorError.languagePackMissing
+            default: throw TranslatorError.unsupportedLanguage
             }
             sessions[key] = TranslationSession(installedSource: sourceLanguage, target: target)
         }
@@ -42,7 +41,7 @@ final class AppleSessions {
             return try await sessions[key]!.translate(text).targetText
         } catch {
             sessions[key] = nil
-            throw TranslatorError.appleFailed(error.localizedDescription)
+            throw TranslatorError.failed(error.localizedDescription)
         }
     }
 }
