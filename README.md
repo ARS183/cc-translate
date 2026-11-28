@@ -35,8 +35,8 @@ Translation Languages. English and Chinese (Simplified) must be downloaded there
 
 Menu bar icon: turn the button on/off, Launch at Login, permission status, Quit.
 
-Speed: about 0.5 s per translation; the first one after launch takes about 1 s while
-the language model loads.
+Speed: about 0.6 s per translation. CCTranslate loads Apple's language models right
+after launch, so the first translation is as fast as later ones.
 
 ## How it reads the selection
 

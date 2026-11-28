@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             requestAccessibility()
         }
+        Translator.shared.warmUp()
     }
 
     // MARK: Flow

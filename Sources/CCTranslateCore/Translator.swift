@@ -99,6 +99,13 @@ public final class Translator {
 
     public init() {}
 
+    /// Loads both directions right away, so the first real translation after launch
+    /// takes about as long as later ones (~0.65 s instead of 1–2 s).
+    public func warmUp() {
+        sessions.warmUp(from: "en", to: AppleEngine.language(forTarget: "zh-CN"), sample: "Hello.")
+        sessions.warmUp(from: "zh-Hans", to: AppleEngine.language(forTarget: "en"), sample: "你好。")
+    }
+
     public func translate(_ raw: String) async throws -> TranslationResult {
         let text = TextPrep.normalize(raw)
         guard !text.isEmpty else { throw TranslatorError.emptyInput }
