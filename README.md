@@ -12,6 +12,7 @@ Select text in any Mac app → click the small **译** button → see the transl
 ## Install
 
 ```bash
+scripts/make-signing-cert.sh   # once: local signing certificate, see below
 scripts/build-app.sh
 open ~/Applications/CCTranslate.app
 ```
@@ -63,9 +64,12 @@ cache), `Sources/CCTranslateCore/AppleEngine.swift` (on-device translation sessi
 
 ## Known issues
 
-- **Rebuilding resets the Accessibility permission.** The app is ad-hoc signed, so its
-  signature changes on each build. `build-app.sh` clears the old entry; grant it again
-  after launching.
+- **Signing.** macOS ties the Accessibility permission to the app's signature.
+  `build-app.sh` signs with an Apple Development certificate if you have one, else with
+  the self-signed "CCTranslate Local Signing" certificate that `make-signing-cert.sh`
+  puts in your login keychain, so the permission survives rebuilds. Without either it
+  falls back to ad-hoc signing, and you have to grant Accessibility again after every
+  build.
 - **⌥D replaces typing ∂.** Change the key in `AppDelegate.swift` (`kVK_ANSI_D`,
   `optionKey`) if you need it.
 - Other languages (Japanese, French, …) translate to Chinese only if their language
