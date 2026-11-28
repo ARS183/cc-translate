@@ -63,6 +63,7 @@ final class ResultPanel {
 
         languageLabel.font = .systemFont(ofSize: 11)
         languageLabel.textColor = .tertiaryLabelColor
+        languageLabel.lineBreakMode = .byTruncatingTail
 
         copyButton.bezelStyle = .rounded
         copyButton.controlSize = .small
@@ -111,8 +112,10 @@ final class ResultPanel {
     private func applyResult(_ t: TranslationResult) {
         translation = t.text
         setBody(t.text, color: .labelColor)
-        languageLabel.stringValue =
-            "\(TextPrep.languageName(t.sourceLanguage)) → \(TextPrep.languageName(t.targetLanguage))  ·  Google"
+        var label = "\(TextPrep.languageName(t.sourceLanguage)) → \(TextPrep.languageName(t.targetLanguage))  ·  \(t.engine.displayName)"
+        if let note = t.note { label += "  ·  \(note)" }
+        languageLabel.stringValue = label
+        languageLabel.toolTip = label
         copyButton.title = "Copy"
         copyButton.isHidden = false
     }
