@@ -1,5 +1,7 @@
 # CCTranslate
 
+[![AI-Transparent: generated](https://img.shields.io/badge/AI--Transparent-generated-5b6ee1)](AI-TRANSPARENT.md)
+
 Select text in any Mac app → click the small **译** button → see the translation.
 
 ![Selected English sentence with the CCTranslate popup showing the Chinese translation](docs/screenshot.png)
@@ -78,3 +80,6 @@ cache), `Sources/CCTranslateCore/AppleEngine.swift` (on-device translation sessi
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+`License: MIT · AI-Transparent v0.1`: see [AI-TRANSPARENT.md](AI-TRANSPARENT.md) for how AI was
+used to build this app.
